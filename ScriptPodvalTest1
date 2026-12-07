@@ -1,99 +1,162 @@
 local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
+local TITLE = "Error"
+local MESSAGE = "Menu is currently down!"
+
 -- ScreenGui
 local gui = Instance.new("ScreenGui")
-gui.Name = "MenuErrorGui"
+gui.Name = "WindowsErrorGui"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
+gui.DisplayOrder = 100
 gui.Parent = playerGui
 
--- Window
+-- Window (square corners, thin border like Windows)
 local window = Instance.new("Frame")
-window.Size = UDim2.fromOffset(380, 200)
+window.Size = UDim2.fromOffset(420, 190)
 window.Position = UDim2.fromScale(0.5, 0.5)
 window.AnchorPoint = Vector2.new(0.5, 0.5)
-window.BackgroundColor3 = Color3.fromRGB(35, 35, 40)
+window.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 window.BorderSizePixel = 0
 window.Parent = gui
 
-Instance.new("UICorner", window).CornerRadius = UDim.new(0, 10)
-
-local stroke = Instance.new("UIStroke", window)
-stroke.Color = Color3.fromRGB(220, 60, 60)
-stroke.Thickness = 2
+local border = Instance.new("UIStroke", window)
+border.Color = Color3.fromRGB(110, 110, 110)
+border.Thickness = 1
 
 -- Title bar
 local titleBar = Instance.new("Frame")
-titleBar.Size = UDim2.new(1, 0, 0, 36)
-titleBar.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+titleBar.Size = UDim2.new(1, 0, 0, 32)
+titleBar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 titleBar.BorderSizePixel = 0
 titleBar.Parent = window
-Instance.new("UICorner", titleBar).CornerRadius = UDim.new(0, 10)
 
 local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -45, 1, 0)
-title.Position = UDim2.fromOffset(12, 0)
+title.Size = UDim2.new(1, -60, 1, 0)
+title.Position = UDim2.fromOffset(10, 0)
 title.BackgroundTransparency = 1
-title.Text = "⚠ Error"
-title.TextColor3 = Color3.new(1, 1, 1)
-title.Font = Enum.Font.GothamBold
+title.Text = TITLE
+title.TextColor3 = Color3.fromRGB(0, 0, 0)
+title.Font = Enum.Font.SourceSans
 title.TextSize = 18
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Parent = titleBar
 
--- Close (X) button
+-- Close button (turns red on hover, like Windows)
 local closeBtn = Instance.new("TextButton")
-closeBtn.Size = UDim2.fromOffset(28, 28)
-closeBtn.Position = UDim2.new(1, -32, 0, 4)
-closeBtn.BackgroundColor3 = Color3.fromRGB(150, 30, 30)
-closeBtn.Text = "X"
-closeBtn.TextColor3 = Color3.new(1, 1, 1)
-closeBtn.Font = Enum.Font.GothamBold
-closeBtn.TextSize = 16
+closeBtn.Size = UDim2.fromOffset(46, 32)
+closeBtn.Position = UDim2.new(1, -46, 0, 0)
+closeBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+closeBtn.BorderSizePixel = 0
+closeBtn.AutoButtonColor = false
+closeBtn.Text = "✕"
+closeBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
+closeBtn.Font = Enum.Font.SourceSans
+closeBtn.TextSize = 18
 closeBtn.Parent = titleBar
-Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 6)
+
+closeBtn.MouseEnter:Connect(function()
+	closeBtn.BackgroundColor3 = Color3.fromRGB(232, 17, 35)
+	closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+end)
+closeBtn.MouseLeave:Connect(function()
+	closeBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	closeBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
+end)
+
+-- Red error icon (circle with X)
+local icon = Instance.new("Frame")
+icon.Size = UDim2.fromOffset(40, 40)
+icon.Position = UDim2.fromOffset(25, 55)
+icon.BackgroundColor3 = Color3.fromRGB(205, 30, 30)
+icon.BorderSizePixel = 0
+icon.Parent = window
+Instance.new("UICorner", icon).CornerRadius = UDim.new(1, 0)
+
+local iconX = Instance.new("TextLabel")
+iconX.Size = UDim2.fromScale(1, 1)
+iconX.BackgroundTransparency = 1
+iconX.Text = "✕"
+iconX.TextColor3 = Color3.fromRGB(255, 255, 255)
+iconX.Font = Enum.Font.SourceSansBold
+iconX.TextSize = 26
+iconX.Parent = icon
 
 -- Message
 local message = Instance.new("TextLabel")
-message.Size = UDim2.new(1, -30, 0, 70)
-message.Position = UDim2.fromOffset(15, 50)
+message.Size = UDim2.new(1, -100, 0, 50)
+message.Position = UDim2.fromOffset(80, 60)
 message.BackgroundTransparency = 1
-message.Text = "Menu is currently down!"
-message.TextColor3 = Color3.fromRGB(255, 255, 255)
-message.Font = Enum.Font.GothamMedium
-message.TextSize = 22
+message.Text = MESSAGE
+message.TextColor3 = Color3.fromRGB(0, 0, 0)
+message.Font = Enum.Font.SourceSans
+message.TextSize = 20
 message.TextWrapped = true
+message.TextXAlignment = Enum.TextXAlignment.Left
+message.TextYAlignment = Enum.TextYAlignment.Top
 message.Parent = window
 
--- OK button
+-- Bottom button bar (light gray like Windows dialogs)
+local bottomBar = Instance.new("Frame")
+bottomBar.Size = UDim2.new(1, 0, 0, 50)
+bottomBar.Position = UDim2.new(0, 0, 1, -50)
+bottomBar.BackgroundColor3 = Color3.fromRGB(240, 240, 240)
+bottomBar.BorderSizePixel = 0
+bottomBar.Parent = window
+
 local okBtn = Instance.new("TextButton")
-okBtn.Size = UDim2.fromOffset(110, 36)
-okBtn.Position = UDim2.new(0.5, 0, 1, -20)
-okBtn.AnchorPoint = Vector2.new(0.5, 1)
-okBtn.BackgroundColor3 = Color3.fromRGB(220, 60, 60)
+okBtn.Size = UDim2.fromOffset(90, 28)
+okBtn.Position = UDim2.new(1, -105, 0.5, 0)
+okBtn.AnchorPoint = Vector2.new(0, 0.5)
+okBtn.BackgroundColor3 = Color3.fromRGB(225, 225, 225)
+okBtn.BorderSizePixel = 0
+okBtn.AutoButtonColor = false
 okBtn.Text = "OK"
-okBtn.TextColor3 = Color3.new(1, 1, 1)
-okBtn.Font = Enum.Font.GothamBold
+okBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
+okBtn.Font = Enum.Font.SourceSans
 okBtn.TextSize = 18
-okBtn.Parent = window
-Instance.new("UICorner", okBtn).CornerRadius = UDim.new(0, 8)
+okBtn.Parent = bottomBar
 
--- Pop-in animation
-local scale = Instance.new("UIScale", window)
-scale.Scale = 0
-TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1}):Play()
+local okStroke = Instance.new("UIStroke", okBtn)
+okStroke.Color = Color3.fromRGB(0, 120, 215) -- default-button blue outline
+okStroke.Thickness = 2
+okStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 
--- Close logic
-local function closeWindow()
-	local t = TweenService:Create(scale, TweenInfo.new(0.2), {Scale = 0})
-	t:Play()
-	t.Completed:Wait()
-	gui:Destroy()
-end
+okBtn.MouseEnter:Connect(function()
+	okBtn.BackgroundColor3 = Color3.fromRGB(229, 241, 251)
+end)
+okBtn.MouseLeave:Connect(function()
+	okBtn.BackgroundColor3 = Color3.fromRGB(225, 225, 225)
+end)
 
-closeBtn.MouseButton1Click:Connect(closeWindow)
-okBtn.MouseButton1Click:Connect(closeWindow)
+-- Dragging by the title bar
+local dragging, dragStart, startPos
+titleBar.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = window.Position
+	end
+end)
+UserInputService.InputChanged:Connect(function(input)
+	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+		local delta = input.Position - dragStart
+		window.Position = UDim2.new(
+			startPos.X.Scale, startPos.X.Offset + delta.X,
+			startPos.Y.Scale, startPos.Y.Offset + delta.Y
+		)
+	end
+end)
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = false
+	end
+end)
+
+-- Close
+closeBtn.MouseButton1Click:Connect(function() gui:Destroy() end)
+okBtn.MouseButton1Click:Connect(function() gui:Destroy() end)
