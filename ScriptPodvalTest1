@@ -17,7 +17,7 @@ gui.Parent = playerGui
 
 -- Window frame (the blue XP border)
 local window = Instance.new("Frame")
-window.Size = UDim2.fromOffset(380, 175)
+window.Size = UDim2.fromOffset(420, 210)
 window.Position = UDim2.fromScale(0.5, 0.5)
 window.AnchorPoint = Vector2.new(0.5, 0.5)
 window.BackgroundColor3 = Color3.fromRGB(0, 66, 205)
@@ -121,7 +121,7 @@ iconX.Parent = icon
 
 -- Message
 local message = Instance.new("TextLabel")
-message.Size = UDim2.new(1, -90, 0, 60)
+message.Size = UDim2.new(1, -90, 1, -70)
 message.Position = UDim2.fromOffset(72, 18)
 message.BackgroundTransparency = 1
 message.Text = MESSAGE
@@ -130,7 +130,7 @@ message.Font = Enum.Font.Arial
 message.TextSize = 15
 message.TextWrapped = true
 message.TextXAlignment = Enum.TextXAlignment.Left
-message.TextYAlignment = Enum.TextYAlignment.Center
+message.TextYAlignment = Enum.TextYAlignment.Top
 message.Parent = body
 
 -- XP-style OK button
