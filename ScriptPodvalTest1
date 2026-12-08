@@ -5,7 +5,7 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
 local TITLE = "Error"
-local MESSAGE = "Your Roblox version is not eligible for this menu. Please check the hub news."
+local MESSAGE = "Your Roblox app contains unexpected asset users/backgrounds:(Memorandos de fundo perfeitos de um bebê recém-nascido) please change or remove this asset and try again later.
 
 -- ScreenGui
 local gui = Instance.new("ScreenGui")
