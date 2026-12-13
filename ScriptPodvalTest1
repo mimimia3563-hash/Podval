@@ -6,8 +6,8 @@ local Debris = game:GetService("Debris")
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
-local TITLE = "Error"
-local MESSAGE = "Your Roblox version is not eligible for this menu. Please check the hub news."
+local TITLE = "Warning!"
+local MESSAGE = "This script will fully delete workspace and add own features are you sure you wanna continue?"
 
 local IMAGE_1 = "rbxassetid://7960656043"
 local IMAGE_2 = "rbxassetid://80081039504126"
