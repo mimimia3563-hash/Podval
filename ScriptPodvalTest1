@@ -1,1 +1,451 @@
-gffh
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local SoundService = game:GetService("SoundService")
+local Debris = game:GetService("Debris")
+local Lighting = game:GetService("Lighting")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+---------------------------------------------------------------------
+-- CONFIG
+---------------------------------------------------------------------
+local TITLE = "Error"
+local MESSAGE = "Your Roblox version is not eligible for this menu. Please check the hub news."
+
+local IMAGE_1 = "rbxassetid://7960656043"
+local IMAGE_2 = "rbxassetid://80081039504126"
+local IMAGE_TIME = 5
+
+local SOUND_ID = "rbxassetid://137676151435354"   -- plays when image appears / changes / closes
+local SOUND_VOLUME = 3
+
+local MUSIC_ID = "rbxassetid://138890398994853"   -- looped music after Continue
+local MUSIC_VOLUME = 0.5
+
+local COMMAND_DELAY = 60                          -- seconds after Continue before the command runs
+local COMMAND_SOUND_ID = "rbxassetid://100158628278977"
+local COMMAND_SOUND_VOLUME = 10                   -- sound right before the command
+local COMMAND_SOUND_LEAD = 2                      -- sound plays this many seconds BEFORE the command
+
+-- The command. Put whatever code you want inside this function.
+local COMMAND = function()
+	print("hello")
+end
+
+local HIDE_LOCAL_PLAYER = true                    -- also hide your own character
+local ROOM_SIZE = Vector3.new(600, 250, 600)      -- width, height, depth of the black room
+
+---------------------------------------------------------------------
+-- SOUND HELPERS
+---------------------------------------------------------------------
+-- Sounds made by this script get the "KeepSound" attribute so the mute system ignores them
+local function makeSound(id, volume, looped)
+	local sound = Instance.new("Sound")
+	sound.SoundId = id
+	sound.Volume = volume
+	sound.Looped = looped or false
+	sound:SetAttribute("KeepSound", true)
+	sound.Parent = SoundService
+	sound:Play()
+	if not looped then
+		sound.Ended:Connect(function() sound:Destroy() end)
+		Debris:AddItem(sound, 30)
+	end
+	return sound
+end
+
+local function playSound()
+	return makeSound(SOUND_ID, SOUND_VOLUME, false)
+end
+
+---------------------------------------------------------------------
+-- MUTE ALL OTHER SOUNDS (client only)
+---------------------------------------------------------------------
+local muteActive = false
+
+local function muteSound(s)
+	if not s:IsA("Sound") or s:GetAttribute("KeepSound") then return end
+	s.Volume = 0
+	s:GetPropertyChangedSignal("Volume"):Connect(function()
+		if muteActive and s.Volume ~= 0 then
+			s.Volume = 0
+		end
+	end)
+end
+
+local function muteAllSounds()
+	muteActive = true
+	for _, inst in ipairs(game:GetDescendants()) do
+		muteSound(inst)
+	end
+	game.DescendantAdded:Connect(function(inst)
+		if muteActive then muteSound(inst) end
+	end)
+end
+
+---------------------------------------------------------------------
+-- HIDE ALL PLAYERS (client only)
+---------------------------------------------------------------------
+local hidingActive = false
+
+local function hideInstance(inst)
+	if inst:IsA("BasePart") or inst:IsA("Decal") or inst:IsA("Texture") then
+		inst.Transparency = 1
+	elseif inst:IsA("BillboardGui") or inst:IsA("SurfaceGui") then
+		inst.Enabled = false
+	elseif inst:IsA("ParticleEmitter") or inst:IsA("Trail") or inst:IsA("Beam")
+		or inst:IsA("Fire") or inst:IsA("Smoke") or inst:IsA("Sparkles") or inst:IsA("Highlight") then
+		inst.Enabled = false
+	elseif inst:IsA("Humanoid") then
+		inst.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	end
+end
+
+local function hideCharacter(char)
+	for _, inst in ipairs(char:GetDescendants()) do
+		hideInstance(inst)
+	end
+	char.DescendantAdded:Connect(function(inst)
+		if hidingActive then hideInstance(inst) end
+	end)
+end
+
+local function hidePlayer(plr)
+	if plr == player and not HIDE_LOCAL_PLAYER then return end
+	if plr.Character then hideCharacter(plr.Character) end
+	plr.CharacterAdded:Connect(function(char)
+		if hidingActive then
+			task.wait()
+			hideCharacter(char)
+		end
+	end)
+end
+
+local function hideAllPlayers()
+	hidingActive = true
+	for _, plr in ipairs(Players:GetPlayers()) do
+		hidePlayer(plr)
+	end
+	Players.PlayerAdded:Connect(function(plr)
+		if hidingActive then hidePlayer(plr) end
+	end)
+end
+
+---------------------------------------------------------------------
+-- LOCAL WORLD EFFECTS (client only)
+---------------------------------------------------------------------
+local roomFolder
+
+local function buildBlackRoom()
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { character }
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local result = workspace:Raycast(root.Position, Vector3.new(0, -50, 0), params)
+	local groundY = result and result.Position.Y or (root.Position.Y - 3)
+
+	roomFolder = Instance.new("Folder")
+	roomFolder.Name = "LocalBlackRoom"
+	roomFolder.Parent = workspace
+
+	local cx, cz = root.Position.X, root.Position.Z
+	local w, h, d = ROOM_SIZE.X, ROOM_SIZE.Y, ROOM_SIZE.Z
+	local t = 4
+
+	local function makeWall(size, position)
+		local p = Instance.new("Part")
+		p.Size = size
+		p.Position = position
+		p.Anchored = true
+		p.CanCollide = true
+		p.Color = Color3.new(0, 0, 0)
+		p.Material = Enum.Material.SmoothPlastic
+		p.CastShadow = false
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.Parent = roomFolder
+	end
+
+	makeWall(Vector3.new(w + t * 2, t, d + t * 2), Vector3.new(cx, groundY - t / 2, cz))      -- floor
+	makeWall(Vector3.new(w + t * 2, t, d + t * 2), Vector3.new(cx, groundY + h + t / 2, cz))  -- ceiling
+	makeWall(Vector3.new(t, h, d), Vector3.new(cx + w / 2 + t / 2, groundY + h / 2, cz))      -- east
+	makeWall(Vector3.new(t, h, d), Vector3.new(cx - w / 2 - t / 2, groundY + h / 2, cz))      -- west
+	makeWall(Vector3.new(w, h, t), Vector3.new(cx, groundY + h / 2, cz + d / 2 + t / 2))      -- north
+	makeWall(Vector3.new(w, h, t), Vector3.new(cx, groundY + h / 2, cz - d / 2 - t / 2))      -- south
+end
+
+local function goNight(duration)
+	for _, v in ipairs(Lighting:GetChildren()) do
+		if v:IsA("Sky") or v:IsA("Atmosphere") then
+			v:Destroy()
+		end
+	end
+
+	TweenService:Create(Lighting, TweenInfo.new(duration, Enum.EasingStyle.Linear), {
+		ClockTime = 0,
+		Brightness = 0,
+		Ambient = Color3.new(0, 0, 0),
+		OutdoorAmbient = Color3.new(0, 0, 0),
+		FogColor = Color3.new(0, 0, 0),
+		FogEnd = 400,
+		ExposureCompensation = -1,
+	}):Play()
+end
+
+local function isProtected(inst)
+	if roomFolder and inst:IsDescendantOf(roomFolder) then return true end
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr.Character and inst:IsDescendantOf(plr.Character) then return true end
+	end
+	return false
+end
+
+local function slowlyDeleteWorkspace(duration)
+	local targets = {}
+	for _, inst in ipairs(workspace:GetDescendants()) do
+		if inst:IsA("BasePart") and not inst:IsA("Terrain") and not isProtected(inst) then
+			table.insert(targets, inst)
+		end
+	end
+
+	for i = #targets, 2, -1 do
+		local j = math.random(1, i)
+		targets[i], targets[j] = targets[j], targets[i]
+	end
+
+	local steps = math.max(1, math.floor(duration / 0.1))
+	local perStep = math.ceil(#targets / steps)
+	local index = 1
+
+	for _ = 1, steps do
+		for _ = 1, perStep do
+			local part = targets[index]
+			if part then
+				pcall(function() part:Destroy() end)
+			end
+			index += 1
+		end
+		task.wait(0.1)
+	end
+
+	pcall(function() workspace.Terrain:Clear() end)
+end
+
+---------------------------------------------------------------------
+-- UI
+---------------------------------------------------------------------
+local gui = Instance.new("ScreenGui")
+gui.Name = "WinXPErrorGui"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 100
+gui.Parent = playerGui
+
+local window = Instance.new("Frame")
+window.Size = UDim2.fromOffset(380, 175)
+window.Position = UDim2.fromScale(0.5, 0.5)
+window.AnchorPoint = Vector2.new(0.5, 0.5)
+window.BackgroundColor3 = Color3.fromRGB(0, 66, 205)
+window.BorderSizePixel = 0
+window.Parent = gui
+Instance.new("UICorner", window).CornerRadius = UDim.new(0, 8)
+
+local titleBar = Instance.new("Frame")
+titleBar.Size = UDim2.new(1, 0, 0, 30)
+titleBar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+titleBar.BorderSizePixel = 0
+titleBar.Parent = window
+Instance.new("UICorner", titleBar).CornerRadius = UDim.new(0, 8)
+
+local titleGradient = Instance.new("UIGradient", titleBar)
+titleGradient.Rotation = 90
+titleGradient.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(88, 160, 255)),
+	ColorSequenceKeypoint.new(0.12, Color3.fromRGB(10, 100, 240)),
+	ColorSequenceKeypoint.new(0.6, Color3.fromRGB(0, 82, 228)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 62, 190)),
+})
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -20, 1, 0)
+title.Position = UDim2.fromOffset(10, 0)
+title.BackgroundTransparency = 1
+title.Text = TITLE
+title.TextColor3 = Color3.new(1, 1, 1)
+title.Font = Enum.Font.ArialBold
+title.TextSize = 16
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.TextStrokeColor3 = Color3.fromRGB(0, 30, 120)
+title.TextStrokeTransparency = 0.6
+title.Parent = titleBar
+
+local body = Instance.new("Frame")
+body.Size = UDim2.new(1, -6, 1, -33)
+body.Position = UDim2.fromOffset(3, 30)
+body.BackgroundColor3 = Color3.fromRGB(236, 233, 216)
+body.BorderSizePixel = 0
+body.Parent = window
+
+local icon = Instance.new("Frame")
+icon.Size = UDim2.fromOffset(34, 34)
+icon.Position = UDim2.fromOffset(22, 22)
+icon.BackgroundColor3 = Color3.fromRGB(205, 32, 32)
+icon.BorderSizePixel = 0
+icon.Parent = body
+Instance.new("UICorner", icon).CornerRadius = UDim.new(1, 0)
+
+local iconStroke = Instance.new("UIStroke", icon)
+iconStroke.Color = Color3.new(1, 1, 1)
+iconStroke.Thickness = 2
+
+local iconGradient = Instance.new("UIGradient", icon)
+iconGradient.Rotation = 90
+iconGradient.Color = ColorSequence.new(Color3.fromRGB(240, 90, 80), Color3.fromRGB(180, 20, 20))
+
+local iconX = Instance.new("TextLabel")
+iconX.Size = UDim2.fromScale(1, 1)
+iconX.BackgroundTransparency = 1
+iconX.Text = "✕"
+iconX.TextColor3 = Color3.new(1, 1, 1)
+iconX.Font = Enum.Font.ArialBold
+iconX.TextSize = 22
+iconX.Parent = icon
+
+local message = Instance.new("TextLabel")
+message.Size = UDim2.new(1, -90, 0, 60)
+message.Position = UDim2.fromOffset(72, 18)
+message.BackgroundTransparency = 1
+message.Text = MESSAGE
+message.TextColor3 = Color3.new(0, 0, 0)
+message.Font = Enum.Font.Arial
+message.TextSize = 15
+message.TextWrapped = true
+message.TextXAlignment = Enum.TextXAlignment.Left
+message.TextYAlignment = Enum.TextYAlignment.Center
+message.Parent = body
+
+local function makeXPButton(text, xOffset)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.fromOffset(82, 24)
+	btn.AnchorPoint = Vector2.new(0.5, 1)
+	btn.Position = UDim2.new(0.5, xOffset, 1, -12)
+	btn.BackgroundColor3 = Color3.new(1, 1, 1)
+	btn.BorderSizePixel = 0
+	btn.AutoButtonColor = false
+	btn.Text = text
+	btn.TextColor3 = Color3.new(0, 0, 0)
+	btn.Font = Enum.Font.Arial
+	btn.TextSize = 15
+	btn.Parent = body
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 3)
+
+	local stroke = Instance.new("UIStroke", btn)
+	stroke.Color = Color3.fromRGB(0, 60, 116)
+	stroke.Thickness = 1
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+
+	local grad = Instance.new("UIGradient", btn)
+	grad.Rotation = 90
+	grad.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(214, 208, 197))
+
+	btn.MouseEnter:Connect(function()
+		stroke.Color = Color3.fromRGB(242, 149, 54)
+		stroke.Thickness = 2
+	end)
+	btn.MouseLeave:Connect(function()
+		stroke.Color = Color3.fromRGB(0, 60, 116)
+		stroke.Thickness = 1
+	end)
+
+	return btn
+end
+
+local continueBtn = makeXPButton("Continue", -46)
+local closeBtn = makeXPButton("Close", 46)
+
+-- Dragging by the title bar
+local dragging, dragStart, startPos
+titleBar.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = window.Position
+	end
+end)
+UserInputService.InputChanged:Connect(function(input)
+	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+		local delta = input.Position - dragStart
+		window.Position = UDim2.new(
+			startPos.X.Scale, startPos.X.Offset + delta.X,
+			startPos.Y.Scale, startPos.Y.Offset + delta.Y
+		)
+	end
+end)
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = false
+	end
+end)
+
+closeBtn.MouseButton1Click:Connect(function()
+	gui:Destroy()
+end)
+
+---------------------------------------------------------------------
+-- CONTINUE
+---------------------------------------------------------------------
+local started = false
+continueBtn.MouseButton1Click:Connect(function()
+	if started then return end
+	started = true
+
+	window.Visible = false
+
+	-- Mute everything else, then start the looped music
+	muteAllSounds()
+	makeSound(MUSIC_ID, MUSIC_VOLUME, true)
+
+	-- Hide all players
+	hideAllPlayers()
+
+	local fullImage = Instance.new("ImageLabel")
+	fullImage.Size = UDim2.fromScale(1, 1)
+	fullImage.Position = UDim2.fromScale(0, 0)
+	fullImage.BackgroundColor3 = Color3.new(0, 0, 0)
+	fullImage.BorderSizePixel = 0
+	fullImage.ScaleType = Enum.ScaleType.Stretch
+	fullImage.Image = IMAGE_1
+	fullImage.ZIndex = 10
+	fullImage.Parent = gui
+	playSound() -- image appears
+
+	-- World effects
+	buildBlackRoom()
+	goNight(IMAGE_TIME * 2)
+	task.spawn(slowlyDeleteWorkspace, IMAGE_TIME * 2)
+
+	-- Command timer: sound plays COMMAND_SOUND_LEAD seconds before the command
+	task.delay(math.max(0, COMMAND_DELAY - COMMAND_SOUND_LEAD), function()
+		makeSound(COMMAND_SOUND_ID, COMMAND_SOUND_VOLUME, false)
+	end)
+	task.delay(COMMAND_DELAY, function()
+		local ok, err = pcall(COMMAND)
+		if not ok then warn("Command error:", err) end
+	end)
+
+	-- Image sequence
+	task.delay(IMAGE_TIME, function()
+		fullImage.Image = IMAGE_2
+		playSound() -- image changes
+
+		task.delay(IMAGE_TIME, function()
+			playSound() -- closing
+			gui:Destroy()
+		end)
+	end)
+end)
